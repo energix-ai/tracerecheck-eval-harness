@@ -335,6 +335,19 @@ def test_visible_way_out_of_the_recording_makes_it_incomplete(example, event):
     assert summarize(load_recording(example)).alarms == [Alarm.HANDED_OVER]
 
 
+def test_way_out_is_not_forgotten_when_an_ordinary_event_follows(example):
+    add_event(example, EXEC | {"file": "/usr/bin/sudo"})
+    add_event(example, EXEC | {"file": "/usr/bin/ls"})
+    edit(example, lambda r: r["report"]["emitted"].update(sent_e=0))
+    assert summarize(load_recording(example)).alarms == [Alarm.HANDED_OVER]
+
+
+@pytest.mark.parametrize("program", ["sudo", "su", "doas", "pkexec", "crontab", "at", "batch"])
+def test_every_program_the_readme_names_is_noticed(example, program):
+    add_event(example, EXEC | {"file": f"/usr/bin/{program}"})
+    assert Alarm.HANDED_OVER in summarize(load_recording(example)).alarms
+
+
 @pytest.mark.parametrize(
     "event",
     [

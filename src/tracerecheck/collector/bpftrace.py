@@ -5,12 +5,10 @@ from __future__ import annotations
 import os
 import secrets
 import subprocess
-import sys
 from pathlib import Path
 
-from .. import __version__
 from .model import CollectorError
-from .trust import Rule, first_untrusted, only_root_can_change, package_files, python_files
+from .trust import Rule, code_sources, first_untrusted, first_untrusted_source, only_root_can_change
 
 BPFTRACE = Path("/usr/bin/bpftrace")
 PROBE = Path(__file__).absolute().with_name("probe.bt")
@@ -23,11 +21,14 @@ EXPECTED_VERSION = "bpftrace v0.20.2"
 MAX_STRLEN = 48
 
 # Not "pip install tracerecheck": as long as the package is not on PyPI, anybody could take that name there.
-SOURCE = f"git+https://github.com/AnzoLi/tracerecheck-eval-harness@v{__version__}"
+# Without a tag, because there is none yet: this is the newest commit of the default branch.
+SOURCE = "git+https://github.com/energix-ai/tracerecheck-eval-harness"
+# --clear: an environment that was refused must not live on below the new one.
 ROOT_INSTALL = (
-    "sudo apt-get install -y git python3-venv && sudo python3 -m venv /opt/tracerecheck"
+    "sudo apt-get install -y git python3-venv && sudo python3 -m venv --clear /opt/tracerecheck"
     f" && sudo /opt/tracerecheck/bin/pip install '{SOURCE}'"
 )
+START = "sudo /opt/tracerecheck/bin/tracerecheck, without PYTHONPATH; not python -m, which adds the current directory"
 APT_INSTALL = "sudo apt-get install -y bpftrace   # Ubuntu 24.04 ships 0.20.2"
 
 
@@ -69,14 +70,16 @@ def require_trusted_install(probe: Path = PROBE, trusted: Rule = only_root_can_c
 
     By now root is running this code already: a copy in the wrong place is found, a tampered copy could lie.
     """
-    package = probe.parent.parent
     try:
-        where = first_untrusted([Path(sys.executable), *package_files(package), *python_files()], trusted)
+        found = first_untrusted_source(code_sources(probe.parent.parent), trusted)
     except OSError as error:
         raise CollectorError(f"Cannot check who may change this installation: {error}.", ROOT_INSTALL) from None
-    if where:
+    if found:
+        where, use = found
         raise CollectorError(
-            f"Users other than root can change {where}. Recording needs a copy only root can change.", ROOT_INSTALL
+            f"Users other than root can change {where}. Python takes code from there: {use}."
+            " Recording needs a copy only root can change.",
+            f"{ROOT_INSTALL}   # then start {START}",
         )
 
 

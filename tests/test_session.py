@@ -43,7 +43,7 @@ def collector(setup, outcomes=(DrainOutcome.SEEN, DrainOutcome.SEEN), calls=None
         calls.append("counts")
         return EmittedCounts(1, 1)
 
-    command = [sys.executable, "-B", "-c", RUN_COLLECT, *(str(setup[name]) for name in names)]
+    command = [sys.executable, "-I", "-B", "-c", RUN_COLLECT, *(str(setup[name]) for name in names)]
     return Collector(setup["cgroup_dir"], setup["out_dir"], command=command, drain=drain, emitted=emitted)
 
 

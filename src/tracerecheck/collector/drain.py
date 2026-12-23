@@ -1,9 +1,9 @@
 """Make sure the collector has read everything before it is told to stop.
 
-A signal sent right after the workload races with the last events: they can still sit in a per-CPU buffer when bpftrace
-exits, and nothing reports them as lost. So on every CPU a marker process, pinned there, writes one file and runs one
-program inside the traced subtree. bpftrace reads each CPU's buffer in order; once the marker's two events are in the
-session file, so is everything that CPU emitted before them.
+A signal sent right after the workload races with the last events: they may still be in a per-CPU buffer when bpftrace
+exits, and its loss count is about events it had no room for. So on every CPU a marker process, pinned there, writes one
+file and runs one program inside the traced subtree. bpftrace reads each CPU's buffer in order; once the marker's two
+events are in the session file, so is everything that CPU emitted before them.
 
 Only events with the marker's own cgroup id and pid count, and only the first round decides. Later rounds just push
 the first one through.

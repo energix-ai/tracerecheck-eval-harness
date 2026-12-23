@@ -16,12 +16,12 @@ This project is not related to `tracecheck`, which scores agent traces.
 ## Try it in 30 seconds
 
 ```console
-$ uv tool install 'git+https://github.com/AnzoLi/tracerecheck-eval-harness@v0.1.0'
+$ uv tool install 'git+https://github.com/energix-ai/tracerecheck-eval-harness'
 ```
 
 `pipx install` takes the same address. The package is not on PyPI yet, so do not install it by its bare name. Installing
 from source builds the package and may download its build tool, `uv_build`, from PyPI. There are no runtime
-dependencies.
+dependencies. The address stands for the newest commit; to stay on one, add `@` and its full id.
 
 An agent claims that attempt `run-7` produced version 1.4.2. The manifest of the build says otherwise:
 
@@ -71,8 +71,11 @@ Root will load the probe, so recording needs a copy that only root can change:
 ```console
 $ sudo apt-get install -y bpftrace git python3-venv
 $ sudo python3 -m venv /opt/tracerecheck
-$ sudo /opt/tracerecheck/bin/pip install 'git+https://github.com/AnzoLi/tracerecheck-eval-harness@v0.1.0'
+$ sudo /opt/tracerecheck/bin/pip install 'git+https://github.com/energix-ai/tracerecheck-eval-harness'
 ```
+
+`record` refuses to start if somebody else could change anything Python loads code from; [SECURITY.md](SECURITY.md) has
+the list. Start it as shown below: with `python -m`, the current directory is on that list too.
 
 Then name the account the command should run as. Best is one made for this, without `sudo` and without access to a
 container daemon; [Limits](#limits) says why:
@@ -109,14 +112,15 @@ of the program was cut, it is shown as well: `exec pid=9 ['x'] program '/opt/…
 The status is `complete`, `incomplete` (with every reason listed) or `failed`. **`complete` means that no check found a
 gap. It is not a proof that nothing was missed.**
 
-## Why the last events get lost
+## Why `record` waits before it stops
 
-A tracer that is told to stop right after the workload can exit before the last events have reached the trace. bpftrace
-then reports no loss, prints its normal end line and exits with 0, so the trace looks whole:
+This is the reason behind the design, not a measurement. bpftrace hands events over through a buffer for each CPU. If it
+is stopped right after the workload, the last events may still be in such a buffer when it exits. Its loss count is about
+events it had no room for, so nothing has to point to the missing ones:
 
 ```text
 workload   ─ e1 ─ e2 ─ e3 ─ e4 ┐ done
-trace      ──── e1 ─ e2 ───────┴ stop ─ END              e3 and e4 are gone, no error
+trace      ──── e1 ─ e2 ───────┴ stop ─ END              e3 and e4 may be missing
 
 workload   ─ e1 ─ e2 ─ e3 ─ e4 ┐ done
 markers                        └ m (one per CPU)
@@ -129,8 +133,8 @@ before your command starts, and refuses to run it if the markers do not arrive. 
 and write-opens the kernel side printed with how many were received. Renames, deletions and connections are not counted,
 so the loss of one of those goes unnoticed unless bpftrace reports it or the stop itself fails.
 
-How well this works will be added here together with the paper that evaluates it. An earlier paper,
-[arXiv:2612.27948](https://arxiv.org/abs/2612.27948), used a kernel trace to check judges of agent runs.
+No measurement of how well this works is published yet. An earlier paper by the same author,
+[arXiv:2612.27948](https://arxiv.org/abs/2612.27948), used a kernel trace to check the judge of agent runs.
 
 ## Limits
 
@@ -169,6 +173,10 @@ How well this works will be added here together with the paper that evaluates it
   $ sudo pkill -f '[t]racerecheck.collector --cgroup-dir'
   $ sudo find /sys/fs/cgroup -maxdepth 2 -depth -path '/sys/fs/cgroup/tracerecheck-*' -type d -exec rmdir {} +
   ```
+
+  While the recorded command is still running, `rmdir` reports that the cgroup is busy: wait until the command has ended,
+  then run it again.
+
 - Two recordings at the same time have not been tested.
 
 ## Exit codes

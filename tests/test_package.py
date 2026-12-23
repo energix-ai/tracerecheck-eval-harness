@@ -53,10 +53,16 @@ def test_nobody_is_told_to_install_a_name_that_is_not_ours_yet():
         assert not re.search(
             r"install (?:-\S+ )*[\"']?tracerecheck\b", text.replace('Not "pip install tracerecheck"', "")
         )
-    assert f"git+https://github.com/AnzoLi/tracerecheck-eval-harness@v{tracerecheck.__version__}" == SOURCE
-    assert set(re.findall(r"git\+https://github.com/AnzoLi/tracerecheck-eval-harness\S*?(?=[\"'`])", README)) == {
-        SOURCE
-    }
+    addresses = re.findall(r"git\+https:[^\s\"'`]*", README)
+    assert addresses == [SOURCE, SOURCE]
+
+
+def test_install_address_is_this_repository_and_needs_no_tag():
+    from tracerecheck.collector.bpftrace import SOURCE
+
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    assert f"git+{project['urls']['Homepage']}" == SOURCE
+    assert "@" not in SOURCE
 
 
 def test_actions_are_pinned_to_a_commit():

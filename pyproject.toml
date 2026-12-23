@@ -22,8 +22,8 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/AnzoLi/tracerecheck-eval-harness"
-Issues = "https://github.com/AnzoLi/tracerecheck-eval-harness/issues"
+Homepage = "https://github.com/energix-ai/tracerecheck-eval-harness"
+Issues = "https://github.com/energix-ai/tracerecheck-eval-harness/issues"
 
 [project.scripts]
 tracerecheck = "tracerecheck.cli:main"
