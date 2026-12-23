@@ -1,0 +1,60 @@
+[build-system]
+requires = ["uv_build==0.13.7"]
+build-backend = "uv_build"
+
+[project]
+name = "tracerecheck"
+version = "0.1.0" # repeated in src/tracerecheck/__init__.py; a test keeps them equal
+description = "Recheck what an agent run claims against evidence the agent did not write."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11,<3.13"
+authors = [{ name = "Jianhe Li" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/AnzoLi/tracerecheck-eval-harness"
+Issues = "https://github.com/AnzoLi/tracerecheck-eval-harness/issues"
+
+[project.scripts]
+tracerecheck = "tracerecheck.cli:main"
+
+[dependency-groups]
+dev = ["pytest==9.0.3"]
+
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra" # always print why a test was skipped
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "C90", "UP", "SIM", "RUF", "ANN", "PTH", "S"]
+ignore = [
+    "S603", # every subprocess call is an argument list without a shell
+    "S606", # exec without a shell is the point
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S108", "S607", "ANN"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

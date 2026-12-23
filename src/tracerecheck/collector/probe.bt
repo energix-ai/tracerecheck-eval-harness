@@ -1,0 +1,116 @@
+/*
+ * Kernel side of the collector: one bpftrace program that prints a line for every exec, fork, write-open, rename,
+ * unlink and connect made inside one cgroup subtree.
+ *
+ * Positional parameters: $1 cgroup id of the traced subtree, $2 its level, $3 session nonce, $4 cap on argument bytes.
+ * Lines are TAB separated and start with the nonce, so text printed by a traced program cannot pass for an event.
+ *
+ * Truncation is marked in the kernel, not guessed later:
+ *   - E (exec) prints the whole length of the argument area next to the bytes it keeps;
+ *   - W (write-open) prints the kernel length (d_name.len) of each of the 6 names of the dentry chain, leaf first, and
+ *     a level count k: the number of parents up to the filesystem root, or 0 when it is not reached within 8 steps.
+ * W line: nonce W ts cg pid len0..len5 k comm n0..n5 (integers before comm, strings last).
+ *
+ * @sent_e and @sent_w count the E and W printf calls, incremented right before each printf. A record dropped after that
+ * still counts, so emitted (counter) minus received (lines in the session file) shows that something is missing.
+ */
+
+BEGIN { printf("%llx\tB\t%llu\n", $3, nsecs); }
+
+interval:s:1 { printf("%llx\tH\t%llu\n", $3, nsecs); }
+
+tracepoint:sched:sched_process_exec
+/ curtask->cgroups->dfl_cgrp->level > $2 && curtask->cgroups->dfl_cgrp->ancestors[$2]->kn->id == $1 /
+{
+  if (@seen[cgroup] == 0) {
+    @seen[cgroup] = 1;
+    printf("%llx\tP\t%llu\t%llu\t%s\n", $3, nsecs, cgroup, cgroup_path(cgroup));
+  }
+  $mm = curtask->mm;
+  $n = $mm->arg_end - $mm->arg_start;
+  $k = $n;
+  if ($k > $4) { $k = $4; }
+  @sent_e = count();
+  printf("%llx\tE\t%llu\t%llu\t%d\t%d\t%llu\t%rx\t%s\t%s\n", $3, nsecs, cgroup, pid, curtask->real_parent->tgid, $n,
+         buf(uptr((uint8 *)$mm->arg_start), $k), comm, str(args->filename));
+}
+
+tracepoint:sched:sched_process_fork
+/ curtask->cgroups->dfl_cgrp->level > $2 && curtask->cgroups->dfl_cgrp->ancestors[$2]->kn->id == $1 /
+{
+  printf("%llx\tF\t%llu\t%llu\t%d\t%d\n", $3, nsecs, cgroup, pid, args->child_pid);
+}
+
+kfunc:vmlinux:security_file_open
+/ (args->file->f_mode & 2) &&
+  curtask->cgroups->dfl_cgrp->level > $2 && curtask->cgroups->dfl_cgrp->ancestors[$2]->kn->id == $1 /
+{
+  $d = args->file->f_path.dentry;
+  $p = $d;
+  $i = 0;
+  $k = 0;
+  unroll(8) {
+    if ($k == 0) {
+      $p = $p->d_parent;
+      $i = $i + 1;
+      if ($p == $p->d_parent) {
+        $k = $i;
+      }
+    }
+  }
+  @sent_w = count();
+  printf("%llx\tW\t%llu\t%llu\t%d\t%u\t%u\t%u\t%u\t%u\t%u\t%lld\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $3, nsecs, cgroup, pid,
+         $d->d_name.len, $d->d_parent->d_name.len, $d->d_parent->d_parent->d_name.len,
+         $d->d_parent->d_parent->d_parent->d_name.len, $d->d_parent->d_parent->d_parent->d_parent->d_name.len,
+         $d->d_parent->d_parent->d_parent->d_parent->d_parent->d_name.len, $k, comm,
+         str($d->d_name.name), str($d->d_parent->d_name.name), str($d->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_parent->d_parent->d_name.name));
+}
+
+kfunc:vmlinux:vfs_rename
+/ curtask->cgroups->dfl_cgrp->level > $2 && curtask->cgroups->dfl_cgrp->ancestors[$2]->kn->id == $1 /
+{
+  $o = args->rd->old_dentry;
+  $d = args->rd->new_dentry;
+  printf("%llx\tR\t%llu\t%llu\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $3, nsecs, cgroup, pid, comm,
+         str($o->d_name.name), str($d->d_name.name), str($d->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_name.name), str($d->d_parent->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_parent->d_parent->d_name.name));
+}
+
+kfunc:vmlinux:vfs_unlink
+/ curtask->cgroups->dfl_cgrp->level > $2 && curtask->cgroups->dfl_cgrp->ancestors[$2]->kn->id == $1 /
+{
+  $d = args->dentry;
+  printf("%llx\tU\t%llu\t%llu\t%d\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n", $3, nsecs, cgroup, pid, comm,
+         str($d->d_name.name), str($d->d_parent->d_name.name), str($d->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_parent->d_name.name),
+         str($d->d_parent->d_parent->d_parent->d_parent->d_parent->d_name.name));
+}
+
+tracepoint:syscalls:sys_enter_connect
+/ curtask->cgroups->dfl_cgrp->level > $2 && curtask->cgroups->dfl_cgrp->ancestors[$2]->kn->id == $1 /
+{
+  $fam = ((struct sockaddr *)args->uservaddr)->sa_family;
+  if ($fam == 2) {
+    $in = (struct sockaddr_in *)args->uservaddr;
+    printf("%llx\tC\t%llu\t%llu\t%d\t%d\t%d\t%s\t%s\n", $3, nsecs, cgroup, pid, $fam,
+           (($in->sin_port & 0xff) << 8) | ($in->sin_port >> 8), comm, ntop(2, $in->sin_addr.s_addr));
+  } else if ($fam == 10) {
+    $in6 = (struct sockaddr_in6 *)args->uservaddr;
+    printf("%llx\tC\t%llu\t%llu\t%d\t%d\t%d\t%s\t%s\n", $3, nsecs, cgroup, pid, $fam,
+           (($in6->sin6_port & 0xff) << 8) | ($in6->sin6_port >> 8), comm, ntop(10, $in6->sin6_addr.in6_u.u6_addr8));
+  } else if ($fam == 1) {
+    printf("%llx\tC\t%llu\t%llu\t%d\t%d\t%d\t%s\t%s\n", $3, nsecs, cgroup, pid, $fam, 0, comm,
+           ((struct sockaddr_un *)args->uservaddr)->sun_path);
+  }
+}
+
+END {
+  printf("%llx\tZ\t%llu\n", $3, nsecs);
+  clear(@seen);
+}
