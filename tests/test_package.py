@@ -54,7 +54,9 @@ def test_nobody_is_told_to_install_a_name_that_is_not_ours_yet():
             r"install (?:-\S+ )*[\"']?tracerecheck\b", text.replace('Not "pip install tracerecheck"', "")
         )
     assert f"git+https://github.com/AnzoLi/tracerecheck-eval-harness@v{tracerecheck.__version__}" == SOURCE
-    assert set(re.findall(r"git\+https://github.com/AnzoLi/tracerecheck-eval-harness\S*?(?=[\"'`])", README)) == {SOURCE}
+    assert set(re.findall(r"git\+https://github.com/AnzoLi/tracerecheck-eval-harness\S*?(?=[\"'`])", README)) == {
+        SOURCE
+    }
 
 
 def test_actions_are_pinned_to_a_commit():
