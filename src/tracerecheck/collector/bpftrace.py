@@ -7,6 +7,7 @@ import secrets
 import subprocess
 from pathlib import Path
 
+from .. import __version__
 from .model import CollectorError
 from .trust import Rule, code_sources, first_untrusted, first_untrusted_source, only_root_can_change
 
@@ -20,13 +21,11 @@ EXPECTED_VERSION = "bpftrace v0.20.2"
 # Bytes kept of each string and of each argument area. The widest printf of probe.bt has to fit the 512-byte BPF stack.
 MAX_STRLEN = 48
 
-# Not "pip install tracerecheck": as long as the package is not on PyPI, anybody could take that name there.
-# Without a tag, because there is none yet: this is the newest commit of the default branch.
-SOURCE = "git+https://github.com/energix-ai/tracerecheck-eval-harness"
+# This version, and only as a wheel: building from source would run a build tool as root.
 # --clear: an environment that was refused must not live on below the new one.
 ROOT_INSTALL = (
-    "sudo apt-get install -y git python3-venv && sudo python3 -m venv --clear /opt/tracerecheck"
-    f" && sudo /opt/tracerecheck/bin/pip install '{SOURCE}'"
+    "sudo apt-get install -y python3-venv && sudo python3 -m venv --clear /opt/tracerecheck"
+    f" && sudo /opt/tracerecheck/bin/pip install --only-binary :all: tracerecheck=={__version__}"
 )
 START = "sudo /opt/tracerecheck/bin/tracerecheck, without PYTHONPATH; not python -m, which adds the current directory"
 APT_INSTALL = "sudo apt-get install -y bpftrace   # Ubuntu 24.04 ships 0.20.2"

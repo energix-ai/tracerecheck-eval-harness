@@ -16,12 +16,10 @@ This project is not related to `tracecheck`, which scores agent traces.
 ## Try it in 30 seconds
 
 ```console
-$ uv tool install 'git+https://github.com/energix-ai/tracerecheck-eval-harness'
+$ uv tool install tracerecheck
 ```
 
-`pipx install` takes the same address. The package is not on PyPI yet, so do not install it by its bare name. Installing
-from source builds the package and may download its build tool, `uv_build`, from PyPI. There are no runtime
-dependencies. The address stands for the newest commit; to stay on one, add `@` and its full id.
+`pipx install tracerecheck` works as well. There are no runtime dependencies.
 
 An agent claims that attempt `run-7` produced version 1.4.2. The manifest of the build says otherwise:
 
@@ -69,16 +67,16 @@ $ tracerecheck doctor
 Root will load the probe, so recording needs a copy that only root can change:
 
 ```console
-$ sudo apt-get install -y bpftrace git python3-venv
+$ sudo apt-get install -y bpftrace python3-venv
 $ sudo python3 -m venv /opt/tracerecheck
-$ sudo /opt/tracerecheck/bin/pip install 'git+https://github.com/energix-ai/tracerecheck-eval-harness'
+$ sudo /opt/tracerecheck/bin/pip install --only-binary :all: tracerecheck==0.1.0
 ```
 
-`record` refuses to start if somebody else could change anything Python loads code from; [SECURITY.md](SECURITY.md) has
-the list. Start it as shown below: with `python -m`, the current directory is on that list too.
+`record` refuses to start if somebody else could change anything Python loads code from; [SECURITY.md] has the list.
+Start it as shown below: with `python -m`, the current directory is on that list too.
 
 Then name the account the command should run as. Best is one made for this, without `sudo` and without access to a
-container daemon; [Limits](#limits) says why:
+container daemon; [Limits] says why:
 
 ```console
 $ sudo /opt/tracerecheck/bin/tracerecheck record --user builder -- make package
@@ -195,17 +193,29 @@ No measurement of how well this works is published yet. An earlier paper by the 
 
 ## Reading the code
 
-Start with [`recheck.py`](src/tracerecheck/recheck.py); it is the whole first half. For the collector, in this order:
+Start with [`recheck.py`]; it is the whole first half. For the collector, in this order:
 
-1. [`record.py`](src/tracerecheck/collector/record.py): one recording from start to finish
-2. [`control.py`](src/tracerecheck/collector/control.py): the order of starting and stopping
-3. [`drain.py`](src/tracerecheck/collector/drain.py): the markers
-4. [`session.py`](src/tracerecheck/collector/session.py), [`parse.py`](src/tracerecheck/collector/parse.py): the process
-   that writes the trace, and how a line becomes an event
-5. [`probe.bt`](src/tracerecheck/collector/probe.bt): the kernel side
-6. [`summary.py`](src/tracerecheck/collector/summary.py): what makes a recording incomplete
+1. [`record.py`]: one recording from start to finish
+2. [`control.py`]: the order of starting and stopping
+3. [`drain.py`]: the markers
+4. [`session.py`], [`parse.py`]: the process that writes the trace, and how a line becomes an event
+5. [`probe.bt`]: the kernel side
+6. [`summary.py`]: what makes a recording incomplete
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Jianhe Li. To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md); to
-report a vulnerability, see [SECURITY.md](SECURITY.md).
+MIT, see [LICENSE]. Copyright (c) 2026 Jianhe Li. To contribute, see [CONTRIBUTING.md]; to report a
+vulnerability, see [SECURITY.md].
+
+[SECURITY.md]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/SECURITY.md
+[Limits]: https://github.com/energix-ai/tracerecheck-eval-harness#limits
+[`recheck.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/recheck.py
+[`record.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/record.py
+[`control.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/control.py
+[`drain.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/drain.py
+[`session.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/session.py
+[`parse.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/parse.py
+[`probe.bt`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/probe.bt
+[`summary.py`]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/src/tracerecheck/collector/summary.py
+[LICENSE]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/LICENSE
+[CONTRIBUTING.md]: https://github.com/energix-ai/tracerecheck-eval-harness/blob/main/CONTRIBUTING.md

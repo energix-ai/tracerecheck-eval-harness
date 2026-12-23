@@ -21,6 +21,7 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           version: "0.13.7"
+          checksum: "c5221ff41b7892bfc223543883600125f6a47fe845093e0f5bdff4f359196d83" # x86_64-unknown-linux-gnu; this action knows no hash for this version
           enable-cache: false
       - run: uv sync --locked --python ${{ matrix.python }}
       - run: uv run --locked pytest

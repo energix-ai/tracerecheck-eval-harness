@@ -44,31 +44,35 @@ def test_readme_output_is_real(tmp_path, commands, expected):
     assert done.stdout == expected, done.stderr
 
 
-def test_nobody_is_told_to_install_a_name_that_is_not_ours_yet():
-    """Until the package is on PyPI, "pip install tracerecheck" would run whatever a stranger put there."""
-    from tracerecheck.collector.bpftrace import ROOT_INSTALL, SOURCE
+def test_root_is_told_to_install_this_version_and_to_build_nothing():
+    """PyPI shows the README of the release. A number forgotten there would make root install an older version."""
+    from tracerecheck.collector.bpftrace import ROOT_INSTALL
 
-    texts = [README, *(path.read_text() for path in (ROOT / "src").rglob("*.py")), ROOT_INSTALL]
-    for text in texts:
-        assert not re.search(
-            r"install (?:-\S+ )*[\"']?tracerecheck\b", text.replace('Not "pip install tracerecheck"', "")
-        )
-    addresses = re.findall(r"git\+https:[^\s\"'`]*", README)
-    assert addresses == [SOURCE, SOURCE]
+    install = f"sudo /opt/tracerecheck/bin/pip install --only-binary :all: tracerecheck=={tracerecheck.__version__}"
+    assert f"$ {install}\n" in README
+    assert ROOT_INSTALL.endswith(f"&& {install}")
+    assert set(re.findall(r"tracerecheck==([^\s`'\"]+)", README)) == {tracerecheck.__version__}
+    assert "git+" not in README + ROOT_INSTALL
 
 
-def test_install_address_is_this_repository_and_needs_no_tag():
-    from tracerecheck.collector.bpftrace import SOURCE
+def test_readme_links_work_outside_the_repository():
+    """PyPI shows the README without the files next to it, so a relative link leads nowhere there."""
+    home = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["urls"]["Homepage"]
+    targets = re.findall(r"\]\(([^)]*)\)|^\[[^\]]+\]: (\S+)$", README, re.MULTILINE)
+    targets = [inline or reference for inline, reference in targets]
+    files = [target.removeprefix(f"{home}/blob/main/") for target in targets if target.startswith(f"{home}/blob/")]
+    assert len(files) >= 5
+    assert all(target.startswith("https://") for target in targets)
+    assert [name for name in files if not (ROOT / name).is_file()] == []
 
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
-    assert f"git+{project['urls']['Homepage']}" == SOURCE
-    assert "@" not in SOURCE
 
-
-def test_actions_are_pinned_to_a_commit():
-    used = re.findall(r"uses: (\S+)", (ROOT / ".github" / "workflows" / "ci.yml").read_text())
+@pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
+def test_actions_are_pinned_to_a_commit(workflow):
+    text = (ROOT / ".github" / "workflows" / workflow).read_text()
+    used = re.findall(r"uses: (\S+)", text)
     assert len(used) >= 2
     assert all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in used)
+    assert len(re.findall(r'^ +checksum: "[0-9a-f]{64}"', text, re.MULTILINE)) == text.count("setup-uv@")
 
 
 def test_readme_has_tested_blocks():
