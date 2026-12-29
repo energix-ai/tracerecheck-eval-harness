@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "session": "session-1000000000.jsonl",
+  "command_exit": 0,
+  "still_running": false,
+  "report": {
+    "check": {
+      "outcome": "seen",
+      "why": null,
+      "rounds": 1,
+      "seconds": 0.02,
+      "cpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "missing_cpus": [],
+      "cgroups": [
+        4901,
+        4902,
+        4903,
+        4904
+      ],
+      "spawn_failed": 0,
+      "cgroups_left": 0
+    },
+    "drain": {
+      "outcome": "seen",
+      "why": null,
+      "rounds": 1,
+      "seconds": 0.02,
+      "cpus": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "missing_cpus": [],
+      "cgroups": [
+        5101,
+        5102,
+        5103,
+        5104
+      ],
+      "spawn_failed": 0,
+      "cgroups_left": 0
+    },
+    "emitted": {
+      "sent_e": 11,
+      "sent_w": 9,
+      "why": null
+    },
+    "stop": "stopped"
+  }
+}

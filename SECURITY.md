@@ -24,4 +24,12 @@ What to know before you use it:
 - Recordings can contain secrets from command lines. They are stored below `/var/lib/tracerecheck`, readable by root.
 - `show` prints text from a recording with control characters escaped and long lines cut. It does not establish who
   wrote the recording. A recording somebody else gives you is a claim, not evidence.
+- `audit` reads a recording and a rule file and runs nothing. Whoever can change the rule file decides the answers: keep
+  it, like the recording, out of the agent's reach. A program is known only by its name. An agent can put a program of
+  its own named `pytest` first in `PATH`, and a rule that `pytest` is run is then kept. Look at the path `audit` prints.
+  It leaves the path out for programs in the system's own directories. An ordinary account cannot change those, but root
+  in a container can, and so can an account that is allowed to make a mount namespace of its own and mount over them.
+- The other way round, a copy or a link of `make` with another name is not `make` to `audit`. A rule that something is
+  not started before the tests is then kept although it was. Do not rely on `then` against an agent that wants to get
+  around it.
 - `recheck` reads one file as an ordinary user. It does not establish who wrote that file.

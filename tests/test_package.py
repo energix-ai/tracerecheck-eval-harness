@@ -24,6 +24,11 @@ def console_blocks():
         yield "\n".join(commands), "".join(f"{x}\n" for x in block.splitlines() if not x.startswith("$ "))
 
 
+def test_readme_shows_the_rules_of_the_example():
+    rules = (ROOT / "examples" / "audit" / "rules.toml").read_text(encoding="utf-8")
+    assert f"```toml\n{rules[rules.index('[[rule]]') :]}```" in README
+
+
 def test_version_is_the_same_in_both_places():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     assert project["version"] == tracerecheck.__version__
