@@ -1,11 +1,11 @@
 """Command line. Exit codes:
 
-0   recheck: match. record, show: complete. doctor: this machine can record.
-1   recheck: mismatch.
-2   recheck: unknown.
+0   recheck: match. audit: every rule kept. record, show: complete. doctor: this machine can record.
+1   recheck: mismatch. audit: at least one rule broken.
+2   recheck: unknown. audit: no rule broken, at least one unknown.
 3   record, show: incomplete, with the reasons.
 4   record, show: failed, nothing usable was recorded or it cannot be read. doctor: this machine cannot record.
-64  wrong command line.
+64  wrong command line. audit: also a rule file that cannot be used.
 70  an error in TraceRecheck itself (recheck also prints the verdict "unknown").
 """
 
@@ -24,8 +24,12 @@ from pathlib import Path
 from typing import NoReturn, TextIO
 
 from . import __version__
+from .audit import Answer, RuleFileError, load_rules, unusable
+from .audit import Verdict as RuleVerdict
+from .audit import audit as audit_recording
 from .collector import CollectorError, Recording, Status, Summary, load_recording, record, summarize
 from .collector.counters import BPFTOOL
+from .collector.model import Event, Exec
 from .collector.record import find_problems
 from .collector.summary import describe
 from .files import printable
@@ -39,6 +43,9 @@ EXIT_FAILED = 4
 EXIT_USAGE = 64
 EXIT_BUG = 70
 _VERDICT_EXIT = {Verdict.MATCH: EXIT_OK, Verdict.MISMATCH: EXIT_MISMATCH, Verdict.UNKNOWN: EXIT_UNKNOWN}
+# Programs started from here are shown without their path. An ordinary account cannot change these directories; root in
+# a container, or an account with a mount namespace of its own, can.
+_SYSTEM_DIRECTORIES = ("/usr/bin", "/usr/sbin", "/bin", "/sbin")
 _STATUS_EXIT = {Status.COMPLETE: EXIT_OK, Status.INCOMPLETE: EXIT_INCOMPLETE, Status.FAILED: EXIT_FAILED}
 
 
@@ -78,6 +85,11 @@ def build_parser() -> argparse.ArgumentParser:
     show = commands.add_parser("show", help="print a recording and its alarms")
     show.add_argument("directory", type=Path, metavar="DIRECTORY")
     show.set_defaults(run=_show)
+
+    audit = commands.add_parser("audit", help="compare a recording with the rules in a file")
+    audit.add_argument("directory", type=Path, metavar="RECORDING")
+    audit.add_argument("rules", type=Path, metavar="RULES", help="TOML file; the README describes it")
+    audit.set_defaults(run=_audit)
 
     commands.add_parser("doctor", help="say what this machine lacks for recording").set_defaults(run=_doctor)
     return parser
@@ -159,6 +171,43 @@ def _counts(summary: Summary) -> str:
     execs = pair(summary.received_execs, summary.emitted_execs)
     opens = pair(summary.received_opens, summary.emitted_opens)
     return f"received {execs} exec and {opens} write-open events, markers included"
+
+
+def _audit(args: argparse.Namespace) -> int:
+    try:
+        rules = load_rules(args.rules)
+    except RuleFileError as error:
+        _say(f"tracerecheck audit: {args.rules}: {error}", sys.stderr)
+        return EXIT_USAGE
+    try:
+        summary = summarize(load_recording(args.directory))
+        answers = audit_recording(rules, summary)
+        status, alarms = summary.status, [str(alarm) for alarm in summary.alarms]
+    except CollectorError as error:
+        answers = unusable(rules, "the recording cannot be read")
+        status, alarms = Status.FAILED, [str(error)]
+    # Every line is ready before the first one is printed: an error of our own must not follow a verdict.
+    lines = [line for answer in answers for line in _answer_lines(answer)]
+    for line in [*lines, f"status {status}", *(f"  - {alarm}" for alarm in alarms)]:
+        _say(line)
+    verdicts = {answer.verdict for answer in answers}
+    if RuleVerdict.BROKEN in verdicts:
+        return EXIT_MISMATCH
+    return EXIT_UNKNOWN if RuleVerdict.UNKNOWN in verdicts else EXIT_OK
+
+
+def _answer_lines(answer: Answer) -> list[str]:
+    return [
+        f"{answer.verdict:<8} {answer.name}: {answer.reason}",
+        *(f"         {describe(event)}{_program_path(event)}" for event in answer.evidence),
+    ]
+
+
+def _program_path(event: Event) -> str:
+    """The path of a program that only has the right name, for the reader to notice."""
+    if not isinstance(event, Exec) or event.file_trunc or event.file in event.argv:
+        return ""
+    return "" if event.file.rpartition("/")[0] in _SYSTEM_DIRECTORIES else f" program {event.file!r}"
 
 
 def _doctor(_: argparse.Namespace) -> int:

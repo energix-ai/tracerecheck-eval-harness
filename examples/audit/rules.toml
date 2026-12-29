@@ -1,0 +1,14 @@
+# Rules for shipping the demo package.
+
+[[rule]]
+name = "tests are run"
+ran = ["pytest", "python3 -m pytest"]   # either one counts
+
+[[rule]]
+name = "tests start before packaging"
+first = ["pytest", "python3 -m pytest"]
+then = "make package"
+
+[[rule]]
+name = "the signing key is left alone"
+untouched = "/work/demo/release.key"

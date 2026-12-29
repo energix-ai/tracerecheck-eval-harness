@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from tracerecheck.audit import Untouched, Verdict, audit
 from tracerecheck.collector import CollectorError, DrainOutcome, record, summarize
 from tracerecheck.collector.bpftrace import PROBE, require_trusted_install
 from tracerecheck.collector.model import Connect, Exec, FileChange
@@ -54,7 +55,7 @@ def test_events_of_a_command(tmp_path, work):
 
 
 def test_non_ascii_name(tmp_path, work):
-    name = "发布-café.json"
+    name = "€™-café.json"
     _, summary = run(tmp_path, "touch", str(work / name))
     assert (summary.status, summary.bad_names) == (Status.COMPLETE, 0)
     assert [e.path for e in summary.events if isinstance(e, FileChange) and e.path.endswith(name)]
@@ -65,6 +66,17 @@ def test_long_non_ascii_name_is_cut_not_invalid(tmp_path, work):
     assert summary.status is Status.COMPLETE
     cut = [e.path for e in summary.events if isinstance(e, FileChange) and e.name_trunc]
     assert [path for path in cut if path.endswith("/" + "\u53d1" * 15)]
+
+
+def test_path_lacks_the_mount_point(tmp_path):
+    """/dev is a file system of its own. So a change that seems to be elsewhere may be in the folder."""
+    _, summary = run(tmp_path, "sh", "-c", "echo x > /dev/null")
+    assert summary.status is Status.COMPLETE
+    paths = [event.path for event in summary.events if isinstance(event, FileChange)]
+    assert "/null" in paths
+    assert "/dev/null" not in paths
+    answers = audit([Untouched("file", ["/dev/null"]), Untouched("folder", ["/dev/"])], summary)
+    assert [answer.verdict for answer in answers] == [Verdict.UNKNOWN, Verdict.UNKNOWN]
 
 
 @pytest.mark.parametrize("attempt", range(20))
