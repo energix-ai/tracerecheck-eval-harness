@@ -4,7 +4,7 @@ build-backend = "uv_build"
 
 [project]
 name = "tracerecheck"
-version = "0.2.0" # repeated in src/tracerecheck/__init__.py; a test keeps them equal
+version = "0.2.1" # repeated in src/tracerecheck/__init__.py; a test keeps them equal
 description = "Recheck what an agent run claims against evidence the agent did not write."
 readme = "README.md"
 license = "MIT"
