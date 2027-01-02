@@ -4,12 +4,14 @@ sudo /opt/tracerecheck/bin/pip install pytest==9.0.3
 sudo /opt/tracerecheck/bin/python -m pytest -p no:cacheprovider tests/test_kernel.py --kernel
 """
 
+import multiprocessing
 import os
 import pwd
 import shutil
 import socket
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -21,6 +23,7 @@ from tracerecheck.collector.model import Connect, Exec, FileChange
 from tracerecheck.collector.summary import Alarm, Status
 
 USER = "nobody"
+PROGRAMS = 200
 
 
 @pytest.fixture(autouse=True)
@@ -99,6 +102,57 @@ def test_nothing_is_left_behind(tmp_path):
     ]
     found = subprocess.run(["pgrep", "-x", "bpftrace"], capture_output=True, check=False)
     assert found.returncode == 1
+
+
+def make_and_remove(folders, stop):
+    while not stop.is_set():
+        for folder in folders:
+            folder.mkdir()
+        for folder in folders:
+            folder.rmdir()
+
+
+def start_programs(started, stop):
+    """Once the recorded command runs, start programs next to it, each in a new cgroup of its own."""
+    script = 'echo $$ > "$1/cgroup.procs" && exec /usr/bin/true'
+    while not stop.is_set() and started.value < PROGRAMS:
+        for command in Path("/sys/fs/cgroup").glob("tracerecheck-*/command"):
+            if (command / "cgroup.procs").read_text():
+                folder = command / f"p{started.value}"
+                folder.mkdir()
+                subprocess.run(["sh", "-c", script, "sh", str(folder)], check=True)
+                folder.rmdir()
+                started.value += 1
+        time.sleep(0.02)
+
+
+@pytest.fixture
+def busy_cgroups():
+    """Other cgroups come and go all the time. The value counts the programs started in the recorded one."""
+    top = Path("/sys/fs/cgroup") / f"tr-test-{os.getpid()}"
+    top.mkdir()
+    stop = multiprocessing.Event()
+    started = multiprocessing.Value("i", 0)
+    workers = [multiprocessing.Process(target=start_programs, args=(started, stop))]
+    for number in range(4):
+        folders = [top / f"w{number}-{i}" for i in range(10)]
+        workers.append(multiprocessing.Process(target=make_and_remove, args=(folders, stop)))
+    for worker in workers:
+        worker.start()
+    yield started
+    stop.set()
+    for worker in workers:
+        worker.join()
+    top.rmdir()
+
+
+@pytest.mark.parametrize("attempt", range(3))
+def test_cgroups_that_come_and_go_do_not_break_the_recording(tmp_path, busy_cgroups, attempt):
+    """bpftrace 0.20.2 aborted here while the probe asked it for cgroup paths."""
+    recording, summary = run(tmp_path, "sleep", "7")
+    assert busy_cgroups.value == PROGRAMS
+    assert (recording.command_exit, summary.status, summary.alarms) == (0, Status.COMPLETE, [])
+    assert sum(isinstance(e, Exec) and e.argv == ["/usr/bin/true"] for e in summary.events) == PROGRAMS
 
 
 @pytest.fixture

@@ -108,6 +108,7 @@ def test_small_events():
     assert event("B", 1) == {"type": "begin", "ts": 1}
     assert event("Z", 1) == {"type": "end", "ts": 1}
     assert event("H", 1) == {"type": "hb", "ts": 1}
+    assert event("P", 1, 77, "") == {"type": "cgroup", "ts": 1, "cg": 77, "path": "", "path_trunc": False}
     assert event("P", 1, 77, "/a") == {"type": "cgroup", "ts": 1, "cg": 77, "path": "/a", "path_trunc": False}
     assert event("F", 1, 77, 9, 10) == {"type": "fork", "ts": 1, "cg": 77, "pid": 9, "child": 10}
 

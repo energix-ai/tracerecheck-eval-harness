@@ -11,6 +11,9 @@
  *     a level count k: the number of parents up to the filesystem root, or 0 when it is not reached within 8 steps.
  * W line: nonce W ts cg pid len0..len5 k comm n0..n5 (integers before comm, strings last).
  *
+ * P (first exec seen in a cgroup) leaves its last field, the path, empty. cgroup_path() would fill it, but bpftrace then
+ * walks the cgroup tree in user space and aborts when a directory disappears during the walk.
+ *
  * @sent_e and @sent_w count the E and W printf calls, incremented right before each printf. A record dropped after that
  * still counts, so emitted (counter) minus received (lines in the session file) shows that something is missing.
  */
@@ -24,7 +27,7 @@ tracepoint:sched:sched_process_exec
 {
   if (@seen[cgroup] == 0) {
     @seen[cgroup] = 1;
-    printf("%llx\tP\t%llu\t%llu\t%s\n", $3, nsecs, cgroup, cgroup_path(cgroup));
+    printf("%llx\tP\t%llu\t%llu\t\n", $3, nsecs, cgroup);
   }
   $mm = curtask->mm;
   $n = $mm->arg_end - $mm->arg_start;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1
+
+- `record` no longer asks bpftrace for the path of each new cgroup. bpftrace 0.20.2 walks the cgroup tree for it and can
+  abort with "cannot increment recursive directory iterator" when another process removes a cgroup at that moment; the
+  recording then breaks off. The `path` of a `cgroup` event is now empty. Nothing in this package used it. Recordings
+  made by earlier versions can still be read.
+
 ## 0.2.0
 
 - `audit` compares a recording with rules in a TOML file: a command was started, one was started before another, a file

@@ -70,7 +70,7 @@ Root will load the probe, so recording needs a copy that only root can change:
 ```console
 $ sudo apt-get install -y bpftrace python3-venv
 $ sudo python3 -m venv /opt/tracerecheck
-$ sudo /opt/tracerecheck/bin/pip install --only-binary :all: tracerecheck==0.2.0
+$ sudo /opt/tracerecheck/bin/pip install --only-binary :all: tracerecheck==0.2.1
 ```
 
 `record` refuses to start if somebody else could change anything Python loads code from; [SECURITY.md] has the list.

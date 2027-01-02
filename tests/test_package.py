@@ -34,6 +34,13 @@ def test_version_is_the_same_in_both_places():
     assert project["version"] == tracerecheck.__version__
 
 
+def test_probe_does_not_make_bpftrace_walk_the_cgroup_tree():
+    """bpftrace 0.20.2 aborts when a cgroup disappears during the walk, and the recording breaks off."""
+    probe = (resources.files("tracerecheck.collector") / "probe.bt").read_text(encoding="utf-8")
+    code = re.sub(r"/\*.*?\*/", "", probe, flags=re.DOTALL)
+    assert "cgroup_path" not in code
+
+
 def test_probe_is_part_of_the_package():
     probe = resources.files("tracerecheck.collector") / "probe.bt"
     assert "kfunc:vmlinux:security_file_open" in probe.read_text()
